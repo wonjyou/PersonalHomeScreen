@@ -79,33 +79,6 @@ DropDown.prototype = {
 	}
 }
 
-function findMaxHeight( el ){
-	var maxHeight = 0;
-
-	el.each( function (index){
-		var myHeight = $(this).height();
-
-		if (myHeight > maxHeight){
-			maxHeight = myHeight;
-		}
-	});	
-
-	return maxHeight;
-}
-
-function resizePanels(){
-
-	var $columns = $(".columns");
-	var total = $columns.length;
-	var firstRow = $columns.slice(0,4);
-	var secondRow = $columns.slice(4,7);
-	var thirdRow = $columns.slice(7, total);
-
-	firstRow.find(".panel, .panel2, .panel3").css({"min-height" : findMaxHeight(firstRow)+"px"});		
-	secondRow.find(".panel, .panel2, .panel3").css({"min-height" : findMaxHeight(secondRow)+"px"});	
-	thirdRow.find(".panel, .panel2, .panel3").css({"min-height" : findMaxHeight(thirdRow)+"px"});	
-
-}
 
 $(document).ready(function($) {
 	if ($(window).width() <= 420){
@@ -134,11 +107,6 @@ $(document).ready(function($) {
 			sunset: false,
 			forecast: false,
 			link: true
-		});
-		
-		resizePanels();
-		$( window ).resize(function() {
-		  resizePanels();
 		});
 	}
 	

@@ -1,74 +1,99 @@
-$(function(){
-    
-    var fullurl = "http://www.reddit.com/r/news/new.json"//"http://www.reddit.com/r/news/hot.json";
-    
-    $.getJSON(fullurl, function(json){
-      var listing = json.data.children;
-	  var max = 5;
-      var html = '';
-      $("#spinner").fadeOut();
-      for(var i=0, l=max; i<l; i++) {
-        var obj = listing[i].data;
+// Reddit News tile
+//
+// Reddit no longer answers anonymous requests, so this uses its official API
+// with an "installed app" client ID. The ID is public and safe to commit.
+//
+// To get one: sign in at https://www.reddit.com/prefs/apps, click
+// "create another app", choose "installed app", give it a name and any
+// redirect URI (http://localhost is fine), then copy the ID shown under the
+// app's name and paste it below.
 
-        var votes     = obj.score;
-        var title     = obj.title;
-        var subtime   = obj.created_utc;
-        var exturl    = obj.url;
-        
-        var timeago = timeSince(subtime);
+var REDDIT_CLIENT_ID = '';
+var REDDIT_SUBREDDIT = 'news';
+var REDDIT_COUNT = 5;
 
-        html += '<div class="linkdetails"><a href="'+exturl+'" class="blubtn" target="_blank">'+title+'</a>';
-        html += '<p class="subrdt">'+timeago+' with '+votes+' votes</p>';
+$(function () {
 
-      } 
-      
-      htmlOutput(html);
-	  resizePanels();  //defined in search.js
-
-    }); // end getJSON()
-  
-  function htmlOutput(html) {
-    $('#content').html(html);
+  if (!REDDIT_CLIENT_ID) {
+    showMessage('Add a Reddit client ID in js/redditjson.js to show headlines here.');
+    return;
   }
-  
-  /**
-   * Return time since link was posted
-   * http://stackoverflow.com/a/3177838/477958
-  **/
+
+  getToken()
+    .then(function (token) {
+      return $.ajax({
+        url: 'https://oauth.reddit.com/r/' + REDDIT_SUBREDDIT + '/new?limit=' + REDDIT_COUNT + '&raw_json=1',
+        headers: { Authorization: 'bearer ' + token }
+      });
+    })
+    .then(render, function () {
+      localStorage.removeItem('redditToken');
+      showMessage("Couldn't load Reddit right now.");
+    });
+
+  // App-only token for an installed app: no user login and no secret needed.
+  // Tokens last an hour, so one is kept in localStorage and reused.
+  function getToken() {
+    var cached = JSON.parse(localStorage.getItem('redditToken') || 'null');
+    if (cached && cached.expires > Date.now() + 60000) {
+      return $.Deferred().resolve(cached.token).promise();
+    }
+    return $.ajax({
+      url: 'https://www.reddit.com/api/v1/access_token',
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + btoa(REDDIT_CLIENT_ID + ':') },
+      data: {
+        grant_type: 'https://oauth.reddit.com/grants/installed_client',
+        device_id: deviceId()
+      }
+    }).then(function (res) {
+      localStorage.setItem('redditToken', JSON.stringify({
+        token: res.access_token,
+        expires: Date.now() + res.expires_in * 1000
+      }));
+      return res.access_token;
+    });
+  }
+
+  // Reddit asks installed apps for a stable random ID of 20 to 30 characters.
+  function deviceId() {
+    var id = localStorage.getItem('redditDeviceId');
+    if (!id) {
+      var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      var bytes = crypto.getRandomValues(new Uint8Array(24));
+      id = Array.prototype.map.call(bytes, function (b) { return chars[b % chars.length]; }).join('');
+      localStorage.setItem('redditDeviceId', id);
+    }
+    return id;
+  }
+
+  function render(json) {
+    var $content = $('#content').empty();
+    $.each(json.data.children, function (i, child) {
+      var post = child.data;
+      var href = /^https?:\/\//.test(post.url) ? post.url : 'https://www.reddit.com' + post.permalink;
+      $('<div class="linkdetails">')
+        .append($('<a target="_blank" rel="noopener">').attr('href', href).text(post.title))
+        .append($('<p class="subrdt">').text(timeSince(post.created_utc) + ' with ' + post.score + (post.score === 1 ? ' vote' : ' votes')))
+        .appendTo($content);
+    });
+    $('#spinner').fadeOut();
+  }
+
+  function showMessage(text) {
+    $('#spinner').hide();
+    $('#content').empty().append($('<p class="reddit-message">').text(text));
+  }
+
+  // Time since a post was made, e.g. "5 minutes ago".
+  // Based on http://stackoverflow.com/a/3177838/477958
   function timeSince(date) {
-    var seconds = Math.floor(((new Date().getTime()/1000) - date))
-
-    var interval = Math.floor(seconds / 31536000);
-
-    if (interval >= 1) {
-      if(interval == 1) return interval + " year ago";
-      else 
-        return interval + " years ago";
+    var seconds = Math.floor(Date.now() / 1000 - date);
+    var units = [[31536000, 'year'], [2592000, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
+    for (var i = 0; i < units.length; i++) {
+      var n = Math.floor(seconds / units[i][0]);
+      if (n >= 1) return n + ' ' + units[i][1] + (n === 1 ? '' : 's') + ' ago';
     }
-    interval = Math.floor(seconds / 2592000);
-    if (interval >= 1) {
-      if(interval == 1) return interval + " month ago";
-      else
-        return interval + " months ago";
-    }
-    interval = Math.floor(seconds / 86400);
-    if (interval >= 1) {
-      if(interval == 1) return interval + " day ago";
-      else
-        return interval + " days ago";
-    }
-    interval = Math.floor(seconds / 3600);
-    if (interval >= 1) {
-      if(interval == 1) return interval + " hour ago";
-      else
-        return interval + " hours ago";
-    }
-    interval = Math.floor(seconds / 60);
-    if (interval >= 1) {
-      if(interval == 1) return interval + " minute ago";
-      else
-        return interval + " minutes ago";
-    }
-    return Math.floor(seconds) + " seconds ago";
+    return seconds + ' seconds ago';
   }
 });

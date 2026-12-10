@@ -113,3 +113,33 @@ h4{margin-top:0;}
 @media only screen and (max-width: 767px) {
 	#weather{float:left; width:100%; overflow:hidden;}
 }
+
+/* Grid: each .row is a flex line, so tiles in a row share one height
+   and a short tile can't make the next one snag. */
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	max-width: none;
+}
+.row:before, .row:after { display: none; }
+.row > .columns {
+	float: none;
+	display: flex;
+	flex-direction: column;
+}
+.row > .columns > .panel,
+.row > .columns > .panel2,
+.row > .columns > .panel3,
+.row > .columns > .panel4 {
+	flex: 1;
+}
+
+.reddit-message { color: #777; font-size: 0.9em; }
+
+/* Keep phone-hidden tiles hidden: the flex rules above would otherwise win. */
+@media only screen and (max-width: 641px) {
+	.row.mobile-hide,
+	.row > .columns.mobile-hide {
+		display: none;
+	}
+}
